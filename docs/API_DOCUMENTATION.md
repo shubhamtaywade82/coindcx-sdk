@@ -888,7 +888,7 @@ async function wsExamples() {
 1. **Unified Class** — One `CoinDCXFuturesClient` handles both REST and WebSocket. No need to manage two separate clients.
 2. **Auto Timestamp** — REST authenticated requests automatically inject `timestamp` in seconds (CoinDCX format). You never need to pass it manually.
 3. **Auto Signature** — HMAC-SHA256 signing is handled internally for all private endpoints.
-4. **Native Fetch First** — Uses Node 18+ native `fetch` by default; falls back to `axios` if unavailable.
+4. **Native Fetch First** — Uses Node 22+ native `fetch` by default; falls back to `axios` if unavailable.
 5. **WS Reconnection** — Manual reconnect with full channel resubscription and 25s ping heartbeat.
 6. **Normalized Events** — WebSocket depth data is parsed from `{ "price": "qty" }` objects into typed `[{price, quantity}]` arrays.
 7. **Static Helpers** — `buildPair()`, `parsePair()`, `msToSeconds()`, `nowSeconds()` for cross-exchange symbol mapping.
@@ -2025,7 +2025,7 @@ export declare class CoinDCXSocketClient extends EventEmitter {
     "axios": "^1.6.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22"
   }
 }
 ```
@@ -2070,7 +2070,7 @@ const io = require('socket.io-client');
 const crypto = require('crypto');
 const EventEmitter = require('events');
 
-// Use native fetch if available (Node 18+), otherwise require axios
+// Use native fetch if available (Node 22+), otherwise require axios
 let httpClient;
 try {
   if (globalThis.fetch) {
@@ -3613,7 +3613,7 @@ export declare class CoinDCXFuturesClient extends EventEmitter {
     "axios": "^1.6.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22"
   }
 }
 ```
@@ -3658,7 +3658,7 @@ const io = require('socket.io-client');
 const crypto = require('crypto');
 const EventEmitter = require('events');
 
-// Use native fetch if available (Node 18+), otherwise require axios
+// Use native fetch if available (Node 22+), otherwise require axios
 let httpClient;
 try {
   if (globalThis.fetch) {
@@ -5201,7 +5201,7 @@ export declare class CoinDCXFuturesClient extends EventEmitter {
     "axios": "^1.6.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22"
   }
 }
 ```

@@ -1,6 +1,12 @@
 # Called by release-please.yml only. That file must be the trusted-publisher
 # entry on npmjs.com, because trusted publishing validates the calling workflow.
 # Publishes with npm trusted publishing (OIDC): no npm token is used.
+#
+# Two jobs, so the OIDC token is never in a job that runs repository code:
+#   verify  - no id-token. Installs, runs the release gates and the build, packs
+#             the tarball, and checksums it.
+#   publish - id-token only. Downloads that tarball, checks the checksum, and
+#             publishes the exact file with --ignore-scripts. It runs no project script.
 
 name: Publish
 
@@ -13,20 +19,32 @@ on:
         type: string
         default: 'latest'
 
+permissions:
+  contents: read
+
 jobs:
-  publish:
+  verify:
     runs-on: ubuntu-latest
+    # No id-token here: this job runs the repository's install, gates, and build.
     permissions:
       contents: read
-      id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: 'npm'
-      - name: Pin npm for trusted publishing
-        run: npm install -g npm@^11.21.0
+      - name: Validate dist-tag
+        env:
+          NPM_DIST_TAG: ${{ inputs.tag || 'latest' }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$NPM_DIST_TAG" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]]; then
+            echo "::error::Invalid npm dist-tag '$NPM_DIST_TAG'. Refusing to publish."
+            exit 1
+          fi
       - run: npm ci --ignore-scripts
       # Release gates. They mirror the package's prepublishOnly, which --ignore-scripts skips.
       - run: npm run lint
@@ -34,7 +52,72 @@ jobs:
       - run: npm test -- --ci
       - run: npm run build
       - run: npm run check:types
-      - name: Publish to npm (trusted publishing)
+      - name: Pin npm for consistent packing
+        run: npm install -g npm@^11.21.0
+      - name: Pack the exact tarball and checksum it
+        run: |
+          set -euo pipefail
+          rm -rf release-artifacts
+          mkdir release-artifacts
+          npm pack --pack-destination release-artifacts --ignore-scripts
+          cd release-artifacts
+          shopt -s nullglob
+          tarballs=(*.tgz)
+          if [ "${#tarballs[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one tarball, found ${#tarballs[@]}. Refusing to publish."
+            exit 1
+          fi
+          sha256sum "${tarballs[0]}" > SHA256SUMS
+      - name: Upload verified tarball
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: npm-release-package
+          path: release-artifacts/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # OIDC token for npm trusted publishing (also drives provenance).
+      id-token: write
+    steps:
+      # No checkout and no install in this job: it handles only the verified file.
+      - name: Download verified tarball
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: npm-release-package
+          path: release-artifacts
+      - name: Verify tarball checksum
+        working-directory: release-artifacts
+        run: sha256sum --check SHA256SUMS
+      # No registry-url: setup-node's .npmrc auth placeholder must not shadow the OIDC credential.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Pin npm for trusted publishing
+        run: npm install -g npm@^11.21.0
+      - name: Validate dist-tag
         env:
           NPM_DIST_TAG: ${{ inputs.tag || 'latest' }}
-        run: npm publish --provenance --access public --tag "$NPM_DIST_TAG" --ignore-scripts
+        run: |
+          set -euo pipefail
+          if [[ ! "$NPM_DIST_TAG" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]]; then
+            echo "::error::Invalid npm dist-tag '$NPM_DIST_TAG'. Refusing to publish."
+            exit 1
+          fi
+      - name: Publish the verified tarball to npm (trusted publishing)
+        working-directory: release-artifacts
+        env:
+          NPM_DIST_TAG: ${{ inputs.tag || 'latest' }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          tarballs=(*.tgz)
+          if [ "${#tarballs[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one tarball, found ${#tarballs[@]}."
+            exit 1
+          fi
+          npm publish "./${tarballs[0]}" --access public --provenance --tag "$NPM_DIST_TAG" --ignore-scripts
