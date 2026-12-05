@@ -112,7 +112,7 @@
     "@pollyjs/persister-fs": "^6.0.6",
     "@types/jest": "^29.5.11",
     "@types/nock": "^11.1.0",
-    "@types/node": "^20.10.0",
+    "@types/node": "^26.6.11",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.74.0",
     "eslint": "^10.16.0",
