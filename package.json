@@ -116,7 +116,7 @@
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.74.0",
     "eslint": "^10.16.0",
-    "globals": "^16.5.0",
+    "globals": "^17.15.0",
     "jest": "^30.5.2",
     "nock": "^13.4.0",
     "ts-jest": "^29.1.1",
